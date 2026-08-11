@@ -1,0 +1,151 @@
+openapi: 3.0.3
+info:
+  title: Wayni Registration API (contrato mínimo para pruebas)
+  version: 1.0.0
+  description: |
+    Contrato de registro para pruebas automatizadas (mock server).
+servers:
+  - url: http://127.0.0.1:4010
+paths:
+  /register:
+    post:
+      summary: Alta inicial de usuario
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegisterRequest'
+      responses:
+        '201':
+          description: Registro iniciado; pendiente verificación OTP
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RegisterResponse'
+        '400':
+          description: Formato inválido
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Email o teléfono duplicado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: Regla de negocio (CUIT/DNI/edad inválida)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Error interno
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '504':
+          description: Timeout simulado
+  /verify-otp:
+    post:
+      summary: Verificación de código OTP
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VerifyOtpRequest'
+      responses:
+        '200':
+          description: Cuenta verificada
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    example: verified
+        '400':
+          description: OTP inválido o expirado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /check-email:
+    get:
+      summary: Disponibilidad de email
+      parameters:
+        - in: query
+          name: email
+          required: true
+          schema:
+            type: string
+            format: email
+      responses:
+        '200':
+          description: Resultado de disponibilidad
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  available:
+                    type: boolean
+                  email:
+                    type: string
+components:
+  schemas:
+    RegisterRequest:
+      type: object
+      required: [dni, phone, email, birthDate, bank, acceptTerms]
+      properties:
+        dni:
+          type: string
+          pattern: '^[0-9]{7,8}$'
+        cuit:
+          type: string
+          pattern: '^[0-9]{11}$'
+        phone:
+          type: string
+          pattern: '^[0-9]{10,11}$'
+        email:
+          type: string
+          format: email
+        birthDate:
+          type: string
+          pattern: '^\d{2}-\d{2}-\d{4}$'
+        bank:
+          type: string
+        acceptTerms:
+          type: boolean
+    RegisterResponse:
+      type: object
+      properties:
+        registrationId:
+          type: string
+        status:
+          type: string
+          example: pending_otp
+        otpChannel:
+          type: string
+          enum: [sms, email]
+    VerifyOtpRequest:
+      type: object
+      required: [registrationId, code]
+      properties:
+        registrationId:
+          type: string
+        code:
+          type: string
+          pattern: '^[0-9]{6}$'
+    ErrorResponse:
+      type: object
+      properties:
+        code:
+          type: string
+        message:
+          type: string
